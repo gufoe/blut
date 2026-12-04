@@ -1,5 +1,8 @@
 # blut
 
+[![CI](https://github.com/gufoe/blut/actions/workflows/ci.yml/badge.svg)](https://github.com/gufoe/blut/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/gufoe/blut)](https://github.com/gufoe/blut/releases/latest)
+
 A small, fast Bluetooth manager for Linux, written in Rust. It is meant as a
 lighter, friendlier replacement for blueman: one window to find, connect and
 configure devices, plus a tray icon for one-click connections.
@@ -41,11 +44,28 @@ uses egui's bundled font. Icons are bundled, so no icon theme is needed.
 
 ## Install
 
+### Prebuilt (x86_64 or ARM64 Linux)
+
+Download the tarball for your machine from the
+[latest release](https://github.com/gufoe/blut/releases/latest), then:
+
+```sh
+tar xzf blut-*-linux-*.tar.gz
+cd blut-*-linux-*/
+./install.sh
+```
+
+The prebuilt binary needs GTK 3 and D-Bus, which desktop Linux already has.
+Builds target Ubuntu 22.04's glibc, so they also run on newer distros.
+
+### From source
+
 ```sh
 ./install.sh
 ```
 
-This builds a release binary and installs it for the current user:
+From a checkout, this builds a release binary first. Either way it installs for
+the current user:
 
 | Path | What |
 | --- | --- |
@@ -170,6 +190,20 @@ screenshot is taken that way:
 BLUT_DEMO=1 BLUT_THEME=dark BLUT_SELECT=0A:00:00:00:00:02 BLUT_SIZE=1400x900 \
   tools/shot.sh docs/screenshot.png mousemove --window WIN 2 2
 ```
+
+### Releasing
+
+CI (`.github/workflows/ci.yml`) checks formatting, clippy and tests on every
+push and pull request. To publish a release, bump `version` in `Cargo.toml`,
+commit, then tag and push:
+
+```sh
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+`.github/workflows/release.yml` builds x86_64 and ARM64 binaries, packages
+them with `install.sh`, and publishes a GitHub release with generated notes.
+The tag must match the `Cargo.toml` version.
 
 ## License
 

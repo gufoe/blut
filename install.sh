@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
-# Build blut and install it for the current user.
+# Install blut for the current user, from a source checkout (builds it) or
+# from an unpacked release tarball (uses the prebuilt binary next to it).
 #   ~/.local/bin/blut                          binary
 #   ~/.local/share/applications/blut.desktop   app launcher entry
 # Re-run after every change; restarts the tray if it was running.
 set -euo pipefail
 cd "$(dirname "$0")"
-cargo build --release
-install -Dm755 target/release/blut "$HOME/.local/bin/blut.new"
+if [ -f Cargo.toml ]; then
+  cargo build --release
+  bin=target/release/blut
+else
+  bin=./blut
+fi
+install -Dm755 "$bin" "$HOME/.local/bin/blut.new"
 mv -f "$HOME/.local/bin/blut.new" "$HOME/.local/bin/blut"   # atomic, safe while running
 install -Dm644 /dev/stdin "$HOME/.local/share/applications/blut.desktop" <<DESKTOP
 [Desktop Entry]
