@@ -72,6 +72,7 @@ the current user:
 | --- | --- |
 | `~/.local/bin/blut` | the binary (replaced atomically, safe while running) |
 | `~/.local/share/applications/blut.desktop` | launcher entry |
+| `~/.local/share/bash-completion/completions/blut` | tab completion for bash |
 
 Run it again after pulling changes. It also restarts the tray if the tray is running.
 
@@ -110,8 +111,19 @@ blut audio <device> [music|calls] show or set the audio mode (remembered)
 `<device>` is a name, a nickname, part of a name or an address, in any case:
 `blut connect buds`, `blut audio "studio buds" calls`. If a name matches
 several devices, blut lists them rather than guessing; paired devices win
-over merely nearby ones. Exit status is 0 on success, 1 on failure and 2 for
-usage mistakes, so commands combine in scripts and key bindings:
+over merely nearby ones, and a typo gets a "did you mean" suggestion.
+
+`blut --help` gives the overview and `blut help <command>` the details and
+examples of one command. **Tab completes commands and device names**:
+`install.sh` sets this up for bash; for other shells:
+
+```sh
+echo 'source <(COMPLETE=zsh blut)' >> ~/.zshrc
+echo 'COMPLETE=fish blut | source' >> ~/.config/fish/config.fish
+```
+
+Exit status is 0 on success, 1 on failure and 2 for usage mistakes, so
+commands combine in scripts and key bindings:
 
 ```
 bindsym $mod+Shift+h exec --no-startup-id blut toggle buds
@@ -168,7 +180,7 @@ auto_connect = []           # connected at login by `blut tray`
 ```
 src/
 ├── main.rs          entry: window, tray or a command
-├── cli.rs           terminal commands (status, connect, audio, …)
+├── cli/             terminal commands (clap): status, connect, audio, …
 ├── config.rs        preferences (TOML)
 ├── model.rs         naming, filtering, sorting: pure logic, unit-tested
 ├── bt/              BlueZ backend (bluer, on its own tokio thread)

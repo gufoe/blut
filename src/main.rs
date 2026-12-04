@@ -14,47 +14,20 @@ mod ui;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 
-const HELP: &str = "blut — Bluetooth manager
-
-USAGE:
-    blut                          open the window (focuses it if already open)
-    blut --scan                   open the window and start scanning
-    blut tray                     run the tray icon (put this in your i3 config)
-
-    blut status                   Bluetooth on/off and what is connected
-    blut list [--all]             paired devices (--all: every known device)
-    blut connect <device>         connect (phones: internet sharing)
-    blut disconnect <device>
-    blut toggle <device>          connect or disconnect
-    blut on | off                 turn Bluetooth on or off
-    blut audio <device> [music|calls]
-                                  show or set the audio mode (remembered)
-
-<device> is a name, a nickname, part of one, or an address:
-    blut connect buds     blut audio \"studio buds\" calls
-
-Preferences: ~/.config/blut/config.toml";
-
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let res = match args.first().map(String::as_str) {
-        Some("tray") => tray::run(),
-        Some("-h" | "--help") => {
-            println!("{HELP}");
-            Ok(())
-        }
-        Some("--scan") => gui(true),
-        Some(c) if cli::COMMANDS.contains(&c) => cli::run(&args),
-        None => gui(false),
-        Some(other) => {
-            eprintln!("unknown argument: {other}\n\n{HELP}");
-            std::process::exit(2);
-        }
+    // Answers shell-completion requests (COMPLETE=bash blut ...) and exits.
+    clap_complete::CompleteEnv::with_factory(<cli::Cli as clap::CommandFactory>::command).complete();
+
+    // clap prints help, versions and usage errors itself (exit 2).
+    let args = <cli::Cli as clap::Parser>::parse();
+    let res = match args.command {
+        None => gui(args.scan),
+        Some(cli::Command::Tray) => tray::run(),
+        Some(command) => cli::run(command),
     };
     if let Err(e) = res {
-        eprintln!("blut: {e}");
-        let usage = e.downcast_ref::<cli::Usage>().is_some();
-        std::process::exit(if usage { 2 } else { 1 });
+        eprintln!("{} {e}", cli::error_prefix());
+        std::process::exit(1);
     }
 }
 

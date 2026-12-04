@@ -3,6 +3,7 @@
 # from an unpacked release tarball (uses the prebuilt binary next to it).
 #   ~/.local/bin/blut                          binary
 #   ~/.local/share/applications/blut.desktop   app launcher entry
+#   ~/.local/share/bash-completion/completions/blut   tab completion (bash)
 # Re-run after every change; restarts the tray if it was running.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -14,6 +15,10 @@ else
 fi
 install -Dm755 "$bin" "$HOME/.local/bin/blut.new"
 mv -f "$HOME/.local/bin/blut.new" "$HOME/.local/bin/blut"   # atomic, safe while running
+# Tab completion for commands and device names, loaded by bash-completion.
+completions="${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions"
+mkdir -p "$completions"
+COMPLETE=bash "$HOME/.local/bin/blut" > "$completions/blut"
 install -Dm644 /dev/stdin "$HOME/.local/share/applications/blut.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
