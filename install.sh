@@ -20,8 +20,11 @@ Terminal=false
 Categories=Settings;HardwareSettings;
 StartupWMClass=blut
 DESKTOP
-if pgrep -xf "$HOME/.local/bin/blut tray" >/dev/null; then
-  pkill -xf "$HOME/.local/bin/blut tray" || true
+tray='(^|/)blut tray$'   # however it was started: blut, ~/.local/bin/blut, ...
+if pgrep -f "$tray" >/dev/null; then
+  pkill -f "$tray" || true
+  # Wait for it to exit, or the new tray would find its socket and quit.
+  for _ in $(seq 50); do pgrep -f "$tray" >/dev/null || break; sleep 0.1; done
   setsid -f "$HOME/.local/bin/blut" tray >/dev/null 2>&1
   echo "tray restarted"
 fi

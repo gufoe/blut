@@ -6,10 +6,20 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 
 fn socket_path(name: &str) -> PathBuf {
-    let dir = std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
-    dir.join(format!("{name}.sock"))
+    match std::env::var_os("XDG_RUNTIME_DIR") {
+        Some(dir) => PathBuf::from(dir).join(format!("{name}.sock")),
+        // /tmp is shared by all users: keep each user's socket apart.
+        None => std::env::temp_dir().join(format!("{name}-{}.sock", whoami())),
+    }
+}
+
+fn whoami() -> String {
+    std::env::var("USER").unwrap_or_else(|_| "user".into())
+}
+
+/// Whether an instance called `name` is running (without messaging it).
+pub fn is_running(name: &str) -> bool {
+    UnixStream::connect(socket_path(name)).is_ok()
 }
 
 /// Returns `Some(listener)` if we are the first instance. Otherwise sends
@@ -25,8 +35,12 @@ pub fn acquire(name: &str, msg: &str) -> Option<UnixListener> {
         Ok(l) => Some(l),
         Err(e) => {
             eprintln!("blut: cannot bind {}: {e} (running without single-instance)", path.display());
-            // Fall back to an anonymous listener so callers still work.
-            UnixListener::bind(socket_path(&format!("{name}-{}", std::process::id()))).ok()
+            // Fall back to a private listener nobody can reach, so callers still
+            // work; its path is removed at once so nothing is left behind.
+            let path = std::env::temp_dir().join(format!("{name}-{}.sock", std::process::id()));
+            let l = UnixListener::bind(&path).ok();
+            let _ = std::fs::remove_file(&path);
+            l
         }
     }
 }

@@ -14,6 +14,17 @@ pub enum Theme {
     Light,
 }
 
+impl Theme {
+    pub const ALL: [Theme; 3] = [Self::System, Self::Light, Self::Dark];
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::System => "Auto",
+            Self::Light => "Light",
+            Self::Dark => "Dark",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum SortKey {
@@ -57,7 +68,7 @@ impl Filter {
             Self::Connected => "Connected",
             Self::Paired => "Paired",
             Self::Nearby => "Nearby",
-            Self::Favorites => "★ Favorites",
+            Self::Favorites => "Favorites",
         }
     }
 }
@@ -81,6 +92,8 @@ pub struct Config {
     pub nicknames: BTreeMap<String, String>,
     /// Unix timestamp of the last time a device was seen connected.
     pub last_connected: BTreeMap<String, u64>,
+    /// Audio mode to switch to whenever the device connects.
+    pub audio_mode: BTreeMap<String, crate::audio::AudioMode>,
 }
 
 impl Default for Config {
@@ -98,15 +111,13 @@ impl Default for Config {
             favorites: BTreeSet::new(),
             nicknames: BTreeMap::new(),
             last_connected: BTreeMap::new(),
+            audio_mode: BTreeMap::new(),
         }
     }
 }
 
 pub fn config_path() -> PathBuf {
-    dirs::config_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("blut")
-        .join("config.toml")
+    dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("blut").join("config.toml")
 }
 
 impl Config {
@@ -118,6 +129,15 @@ impl Config {
                 Self::default()
             }),
             Err(_) => Self::default(),
+        }
+    }
+
+    /// Add or remove `key` from one of the per-device sets.
+    pub fn set_flag(set: &mut BTreeSet<String>, key: &str, on: bool) {
+        if on {
+            set.insert(key.to_string());
+        } else {
+            set.remove(key);
         }
     }
 
