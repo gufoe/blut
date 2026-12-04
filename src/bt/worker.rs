@@ -1,5 +1,6 @@
 //! Tokio worker: owns the BlueZ session, polls device state, runs commands.
 
+use super::ops::{self, read_device};
 use super::{AdapterInfo, Cmd, DeviceInfo, Notify, Prompt, Sender, Shared, State, agent};
 use bluer::{Adapter, AdapterEvent, Address};
 use futures::{Stream, StreamExt};
@@ -185,36 +186,6 @@ async fn refresh(ctx: &Ctx, adapter: &Adapter) -> bluer::Result<()> {
     Ok(())
 }
 
-async fn read_device(adapter: &Adapter, addr: Address) -> bluer::Result<DeviceInfo> {
-    let d = adapter.device(addr)?;
-    let (name, alias, icon, rssi, battery, paired, connected, trusted, blocked, uuids) = tokio::join!(
-        d.name(),
-        d.alias(),
-        d.icon(),
-        d.rssi(),
-        d.battery_percentage(),
-        d.is_paired(),
-        d.is_connected(),
-        d.is_trusted(),
-        d.is_blocked(),
-        d.uuids(),
-    );
-    Ok(DeviceInfo {
-        address: addr,
-        name: name.ok().flatten(),
-        alias: alias?,
-        icon: icon.ok().flatten(),
-        rssi: rssi.ok().flatten(),
-        battery: battery.ok().flatten(),
-        paired: paired.unwrap_or(false),
-        connected: connected.unwrap_or(false),
-        trusted: trusted.unwrap_or(false),
-        blocked: blocked.unwrap_or(false),
-        nap: uuids.ok().flatten().is_some_and(|u| u.contains(&crate::net::NAP_UUID)),
-        online: false, // filled from `State::online` by the caller
-    })
-}
-
 /// Run one command in the background, marking its device busy meanwhile.
 async fn exec(ctx: Ctx, adapter: Adapter, cmd: Cmd) {
     let addr = cmd.device();
@@ -247,10 +218,6 @@ async fn exec(ctx: Ctx, adapter: Adapter, cmd: Cmd) {
     }
 }
 
-async fn shares_internet(d: &bluer::Device) -> bool {
-    d.uuids().await.ok().flatten().is_some_and(|u| u.contains(&crate::net::NAP_UUID))
-}
-
 /// Returns an optional success message.
 async fn run_cmd(adapter: &Adapter, cmd: Cmd, label: &str) -> anyhow::Result<Option<String>> {
     Ok(match cmd {
@@ -258,30 +225,12 @@ async fn run_cmd(adapter: &Adapter, cmd: Cmd, label: &str) -> anyhow::Result<Opt
             adapter.set_powered(on).await?;
             Some(format!("Bluetooth {}", if on { "on" } else { "off" }))
         }
-        Cmd::Connect(a) => {
-            let d = adapter.device(a)?;
-            // Pair + trust first if needed, so the connection sticks.
-            if !d.is_paired().await? {
-                d.pair().await?;
-            }
-            if !d.is_trusted().await? {
-                d.set_trusted(true).await?;
-            }
-            if shares_internet(&d).await {
-                // A phone sharing internet: let NetworkManager connect it, so
-                // we get the network and not its call/media audio profiles.
-                tokio::task::spawn_blocking(move || crate::net::connect(a)).await??;
-                return Ok(Some(format!("Internet via {label}")));
-            }
-            d.connect().await?;
-            Some(format!("Connected to {label}"))
-        }
+        Cmd::Connect(a) => Some(match ops::connect(adapter, a).await? {
+            ops::Connected::Internet => format!("Internet via {label}"),
+            ops::Connected::Device => format!("Connected to {label}"),
+        }),
         Cmd::Disconnect(a) => {
-            let d = adapter.device(a)?;
-            if shares_internet(&d).await {
-                tokio::task::spawn_blocking(move || crate::net::disconnect(a)).await?;
-            }
-            d.disconnect().await?;
+            ops::disconnect(adapter, a).await?;
             Some(format!("Disconnected {label}"))
         }
         Cmd::Trust(a, v) => adapter.device(a)?.set_trusted(v).await.map(|_| None)?,

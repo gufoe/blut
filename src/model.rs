@@ -148,6 +148,43 @@ fn matches_search(cfg: &Config, d: &DeviceInfo, search: &str) -> bool {
             .any(|s| s.to_lowercase().contains(&q))
 }
 
+/// Why a device name given on the command line did not pick one device.
+#[derive(Debug, PartialEq)]
+pub enum FindError {
+    NotFound,
+    /// The candidates.
+    Ambiguous(Vec<bluer::Address>),
+}
+
+impl Config {
+    /// Pick one device from what the user typed: an address, a full name
+    /// (nickname, alias or advertised name, any case), or part of a name.
+    /// Among partial matches, paired devices win over merely nearby ones.
+    pub fn find<'a>(&self, devices: &'a [DeviceInfo], query: &str) -> Result<&'a DeviceInfo, FindError> {
+        if let Ok(addr) = query.parse::<bluer::Address>() {
+            return devices.iter().find(|d| d.address == addr).ok_or(FindError::NotFound);
+        }
+        let q = query.trim().to_lowercase();
+        let names = |d: &DeviceInfo| {
+            let mut n = vec![self.display_name(d).to_lowercase(), d.alias.to_lowercase()];
+            n.extend(d.name.as_ref().map(|s| s.to_lowercase()));
+            n
+        };
+        let pick = |found: Vec<&'a DeviceInfo>| match found.as_slice() {
+            [] => Err(FindError::NotFound),
+            [one] => Ok(*one),
+            many => Err(FindError::Ambiguous(many.iter().map(|d| d.address).collect())),
+        };
+        let exact: Vec<_> = devices.iter().filter(|d| names(d).contains(&q)).collect();
+        if !exact.is_empty() {
+            return pick(exact);
+        }
+        let partial: Vec<_> = devices.iter().filter(|d| names(d).iter().any(|n| n.contains(&q))).collect();
+        let paired: Vec<_> = partial.iter().copied().filter(|d| d.paired).collect();
+        pick(if paired.is_empty() { partial } else { paired })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -227,5 +264,33 @@ mod tests {
     #[test]
     fn signal_levels() {
         assert_eq!([None, Some(-90), Some(-75), Some(-60), Some(-40)].map(signal_level), [0, 1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn find_by_address_exact_and_partial_name() {
+        let mut cfg = Config::default();
+        let mut buds = dev(1, "Studio Buds");
+        buds.paired = true;
+        let devices = vec![buds, dev(2, "Studio Display"), dev(3, "Keyboard")];
+        cfg.nicknames.insert(devices[2].address.to_string(), "Work keys".into());
+
+        let addr = devices[1].address.to_string();
+        assert_eq!(cfg.find(&devices, &addr).unwrap().alias, "Studio Display");
+        assert_eq!(cfg.find(&devices, "studio display").unwrap().alias, "Studio Display");
+        assert_eq!(cfg.find(&devices, "work").unwrap().alias, "Keyboard"); // nickname
+        assert_eq!(cfg.find(&devices, "keyboard").unwrap().alias, "Keyboard"); // real name too
+        // Two partial matches: the paired one wins.
+        assert_eq!(cfg.find(&devices, "studio").unwrap().alias, "Studio Buds");
+        assert_eq!(cfg.find(&devices, "mouse"), Err(FindError::NotFound));
+    }
+
+    #[test]
+    fn find_reports_ambiguity() {
+        let cfg = Config::default();
+        let devices = vec![dev(1, "JBL Go"), dev(2, "JBL Clip")];
+        assert_eq!(
+            cfg.find(&devices, "jbl"),
+            Err(FindError::Ambiguous(vec![devices[0].address, devices[1].address]))
+        );
     }
 }

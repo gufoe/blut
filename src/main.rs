@@ -1,5 +1,6 @@
 mod audio;
 mod bt;
+mod cli;
 mod config;
 mod demo;
 mod instance;
@@ -16,9 +17,21 @@ use std::sync::{Arc, Mutex};
 const HELP: &str = "blut — Bluetooth manager
 
 USAGE:
-    blut            open the window (focuses it if already open)
-    blut --scan     open the window and start scanning
-    blut tray       run the tray icon (put this in your i3 config)
+    blut                          open the window (focuses it if already open)
+    blut --scan                   open the window and start scanning
+    blut tray                     run the tray icon (put this in your i3 config)
+
+    blut status                   Bluetooth on/off and what is connected
+    blut list [--all]             paired devices (--all: every known device)
+    blut connect <device>         connect (phones: internet sharing)
+    blut disconnect <device>
+    blut toggle <device>          connect or disconnect
+    blut on | off                 turn Bluetooth on or off
+    blut audio <device> [music|calls]
+                                  show or set the audio mode (remembered)
+
+<device> is a name, a nickname, part of one, or an address:
+    blut connect buds     blut audio \"studio buds\" calls
 
 Preferences: ~/.config/blut/config.toml";
 
@@ -31,6 +44,7 @@ fn main() {
             Ok(())
         }
         Some("--scan") => gui(true),
+        Some(c) if cli::COMMANDS.contains(&c) => cli::run(&args),
         None => gui(false),
         Some(other) => {
             eprintln!("unknown argument: {other}\n\n{HELP}");
@@ -39,7 +53,8 @@ fn main() {
     };
     if let Err(e) = res {
         eprintln!("blut: {e}");
-        std::process::exit(1);
+        let usage = e.downcast_ref::<cli::Usage>().is_some();
+        std::process::exit(if usage { 2 } else { 1 });
     }
 }
 

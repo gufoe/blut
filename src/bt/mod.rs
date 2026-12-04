@@ -3,6 +3,7 @@
 //! state and send [`Cmd`]s back.
 
 mod agent;
+pub mod ops;
 mod worker;
 
 use bluer::Address;

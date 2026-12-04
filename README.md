@@ -29,6 +29,7 @@ configure devices, plus a tray icon for one-click connections.
 - **Themes**: Auto (follows the desktop), Light and Dark.
 - **Responsive**: works from a tiny tiling window to a full screen.
 - **Single instance**: running `blut` again brings the open window to the front.
+- **Command line** for the everyday actions: `blut connect buds`, `blut status`, …
 
 ## Requirements
 
@@ -92,6 +93,39 @@ blut --scan     open the window and start scanning
 blut tray       run the tray icon
 ```
 
+### From the terminal
+
+The everyday actions work without opening the window:
+
+```
+blut status                       Bluetooth on/off and what is connected
+blut list [--all]                 paired devices (--all: every known device)
+blut connect <device>             connect (phones: internet sharing)
+blut disconnect <device>
+blut toggle <device>              connect or disconnect
+blut on | off                     turn Bluetooth on or off
+blut audio <device> [music|calls] show or set the audio mode (remembered)
+```
+
+`<device>` is a name, a nickname, part of a name or an address, in any case:
+`blut connect buds`, `blut audio "studio buds" calls`. If a name matches
+several devices, blut lists them rather than guessing; paired devices win
+over merely nearby ones. Exit status is 0 on success, 1 on failure and 2 for
+usage mistakes, so commands combine in scripts and key bindings:
+
+```
+bindsym $mod+Shift+h exec --no-startup-id blut toggle buds
+```
+
+```
+$ blut status
+Bluetooth on
+● Keychron K3  connected                0A:00:00:00:00:01
+● Studio Buds  connected · 80% · music  0A:00:00:00:00:02
+```
+
+### In the window
+
 | Key | Action |
 | --- | --- |
 | Ctrl+F | search |
@@ -133,11 +167,13 @@ auto_connect = []           # connected at login by `blut tray`
 
 ```
 src/
-├── main.rs          CLI entry: window or tray
+├── main.rs          entry: window, tray or a command
+├── cli.rs           terminal commands (status, connect, audio, …)
 ├── config.rs        preferences (TOML)
 ├── model.rs         naming, filtering, sorting: pure logic, unit-tested
 ├── bt/              BlueZ backend (bluer, on its own tokio thread)
 │   ├── worker.rs    session loop, polling, commands
+│   ├── ops.rs       connect/disconnect/read, shared with the CLI
 │   └── agent.rs     pairing agent → prompts in the UI
 ├── audio.rs         audio modes via pactl card profiles
 ├── net.rs           tethering via nmcli
