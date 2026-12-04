@@ -1,0 +1,16 @@
+[package]
+name = "blut"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+bluer = { version = "0.17.4", features = ["bluetoothd"] }
+dirs = "7.0.0"
+eframe = { version = "0.38.0", features = ["persistence"] }
+futures = "0.3.34"
+gtk = "0.19"
+serde = { version = "1.0.229", features = ["derive"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+toml = "1.2.3"
+tray-icon = "0.28.0"
