@@ -19,7 +19,8 @@ clap = { version = "4.6.10", features = ["derive", "wrap_help"] }
 clap_complete = { version = "4.6.12", features = ["unstable-dynamic"] }
 dbus = "0.9"
 dirs = "7.0.0"
-eframe = { version = "0.38.0", default-features = false, features = ["accesskit", "default_fonts", "wgpu", "x11", "wayland", "persistence"] }
+# glow (OpenGL) rather than wgpu, and no accesskit: both cost megabytes.
+eframe = { version = "0.38.0", default-features = false, features = ["default_fonts", "glow", "x11", "wayland", "persistence"] }
 egui-phosphor = { version = "0.15.0", features = ["regular", "fill"] }
 futures = "0.3.34"
 gtk = "0.19"
@@ -31,6 +32,16 @@ toml = "1.2.3"
 tray-icon = "0.28.0"
 
 [profile.release]
-# Smaller binary for ~/.local/bin; thin LTO keeps rebuilds reasonably quick.
-lto = "thin"
+# Optimised for size: about 9 MB instead of 25. A release build takes a few
+# minutes; use debug builds (cargo run) while working on the code.
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
 strip = true
+
+[profile.dev]
+# Keep debug builds lean on disk: line tables for our code, none for deps.
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

@@ -33,7 +33,7 @@ configure devices, plus a tray icon for one-click connections.
 
 ## Requirements
 
-- Linux with BlueZ (`bluetoothd`) running
+- Linux with BlueZ (`bluetoothd`) running, and OpenGL (Mesa or a GPU driver)
 - Optional: PipeWire or PulseAudio with `pactl`, for audio modes
 - Optional: NetworkManager with `nmcli`, for phone tethering
 - Rust 1.88 or newer to build
@@ -227,6 +227,7 @@ run uses a throwaway config and runtime directory:
 | `tools/hover.sh OUT.png X Y` | record frames while hovering, to catch flicker |
 | `tools/measure.py IMG X ...` | measure box heights in a screenshot |
 | `tools/edit.py` | all-or-nothing scripted source edits |
+| `tools/size.sh [label]` | release build and binary size (profile overrides via env) |
 
 The screenshot tools drive the real BlueZ state, so avoid clicks that would
 connect or disconnect real devices. Use `BLUT_SELECT=<address>` to open a
